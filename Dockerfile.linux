@@ -22,9 +22,9 @@ RUN apt update && \
     ninja-build pkg-config python3 python-is-python3 wget xutils-dev && \
     rm -rf /var/lib/apt/lists/*
 
-RUN git clone -b v0.18.5.4 --depth 1 https://github.com/monero-project/monero && \
+RUN git clone -b v0.18.5.5 --depth 1 https://github.com/monero-project/monero && \
     cd monero && \
-    git reset --hard 85f036ba7019cd36f08e8a38a27c37ea7b522618 && \
+    git reset --hard 618450bc6b3c9fc87f82156c9b6153f6af00b814 && \
     cp -a contrib/depends / && \
     cd .. && \
     rm -rf monero
