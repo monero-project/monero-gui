@@ -1092,17 +1092,18 @@ Rectangle {
         nameFilters: [ "signed transfers (*)"]
 
         onAccepted: {
-            if(!currentWallet.submitTxFile(walletManager.urlToLocalPath(selectedFile))){
-                informationPopup.title = qsTr("Error") + translationManager.emptyString;
-                informationPopup.text  = qsTr("Can't submit transaction: ") + currentWallet.errorString
-                informationPopup.onCloseCallback = null
-                informationPopup.open();
-            } else {
+            const path = walletManager.urlToLocalPath(selectedFile)
+            if (currentWallet.submitTxFile(path)) {
                 informationPopup.title = qsTr("Information") + translationManager.emptyString
-                informationPopup.text  = qsTr("Monero sent successfully") + translationManager.emptyString
-                informationPopup.onCloseCallback = null
-                informationPopup.open();
+                informationPopup.text = qsTr("Monero sent successfully") + translationManager.emptyString
+                if (!currentWallet.importKeyImages(path + "_keyImages"))
+                    informationPopup.text += "\n\n" + currentWallet.errorString
+            } else {
+                informationPopup.title = qsTr("Error") + translationManager.emptyString
+                informationPopup.text = qsTr("Can't submit transaction: ") + currentWallet.errorString
             }
+            informationPopup.onCloseCallback = null
+            informationPopup.open()
         }
         onRejected: {
             console.log("Canceled")
