@@ -750,10 +750,7 @@ UnsignedTransaction * Wallet::loadTxFile(const QString &fileName)
 bool Wallet::submitTxFile(const QString &fileName) const
 {
     qDebug() << "Trying to submit " << fileName;
-    if (!m_walletImpl->submitTransaction(fileName.toStdString()))
-        return false;
-    // import key images
-    return m_walletImpl->importKeyImages(fileName.toStdString() + "_keyImages");
+    return m_walletImpl->submitTransaction(fileName.toStdString());
 }
 
 void Wallet::commitTransactionAsync(PendingTransaction *t)

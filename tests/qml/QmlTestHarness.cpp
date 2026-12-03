@@ -28,7 +28,9 @@
 
 #include "QmlTestHarness.h"
 
+#include <QCryptographicHash>
 #include <QDir>
+#include <QFile>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QTemporaryDir>
@@ -50,6 +52,14 @@ class QmlTestSetup : public QObject
 public:
     QmlTestSetup() : m_accountsDir(QDir::tempPath() + QStringLiteral("/monero-gui-qml-test-XXXXXX")) {}
 
+    Q_INVOKABLE bool seedTemplateHashMatchesResource()
+    {
+        QFile file(":/wizard/template.pdf");
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        return file.open(QIODevice::ReadOnly) && hash.addData(&file) &&
+            hash.result().toHex() == OSHelper::seedTemplateHash;
+    }
+
 public slots:
     void qmlEngineAvailable(QQmlEngine *engine)
     {
@@ -62,6 +72,7 @@ public slots:
         engine->addImportPath(QStringLiteral(":/fonts"));
         engine->rootContext()->setContextProperty(QStringLiteral("translationManager"), TranslationManager::instance());
         engine->rootContext()->setContextProperty(QStringLiteral("oshelper"), &m_osHelper);
+        engine->rootContext()->setContextProperty(QStringLiteral("settingsTestHelper"), this);
         engine->rootContext()->setContextProperty(
             QStringLiteral("moneroAccountsDir"),
             QDir(m_accountsDir.path()).filePath(QStringLiteral("Monero/wallets")));
