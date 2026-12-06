@@ -389,29 +389,33 @@ Rectangle {
                 enabled : visible
                 onClicked: {
                     const openAlias = addressLine.text;
-                    const response = TxUtils.handleOpenAliasResolution(addressLine.text, descriptionLine.text);
-                    if (response) {
-                        if (response.confirm && response.address) {
-                            const resolvedAddress = response.address;
-                            const resolvedDescription = response.description;
-                            oa_confirm(openAlias, resolvedAddress, function() {
-                                addressLine.text = resolvedAddress;
-                                if (resolvedDescription) {
-                                    descriptionLine.text = resolvedDescription;
-                                }
-                            });
-                            return;
-                        }
-                        if (response.message) {
-                            oa_message(response.message);
-                        }
-                        if (response.address) {
-                            addressLine.text = response.address;
-                        }
-                        if (response.description) {
-                            descriptionLine.text = response.description;
-                        }
-                    }
+                    const description = descriptionLine.text;
+                    TxUtils.handleOpenAliasResolution(openAlias, description,
+                        function() {
+                            return addressLine.text === openAlias && descriptionLine.text === description;
+                        },
+                        function(response) {
+                            if (response.confirm && response.address) {
+                                const resolvedAddress = response.address;
+                                const resolvedDescription = response.description;
+                                oa_confirm(openAlias, resolvedAddress, function() {
+                                    addressLine.text = resolvedAddress;
+                                    if (resolvedDescription) {
+                                        descriptionLine.text = resolvedDescription;
+                                    }
+                                });
+                                return;
+                            }
+                            if (response.message) {
+                                oa_message(response.message);
+                            }
+                            if (response.address) {
+                                addressLine.text = response.address;
+                            }
+                            if (response.description) {
+                                descriptionLine.text = response.description;
+                            }
+                        });
                 }
             }
 

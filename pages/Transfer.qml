@@ -442,31 +442,36 @@ Rectangle {
                                     visible: TxUtils.isValidOpenAliasAddress(address)
                                     onClicked: {
                                         const openAlias = address;
-                                        const response = TxUtils.handleOpenAliasResolution(address, descriptionLine.text);
-                                        if (response) {
-                                            if (response.confirm && response.address) {
-                                                const resolvedAddress = response.address;
-                                                const resolvedDescription = response.description;
-                                                oa_confirm(openAlias, resolvedAddress, function() {
-                                                    recipientRepeater.itemAt(index).children[1].children[0].text = resolvedAddress;
-                                                    if (resolvedDescription) {
-                                                        descriptionLine.text = resolvedDescription;
-                                                        descriptionCheckbox.checked = true;
-                                                    }
-                                                });
-                                                return;
-                                            }
-                                            if (response.message) {
-                                                oa_message(response.message);
-                                            }
-                                            if (response.address) {
-                                                recipientRepeater.itemAt(index).children[1].children[0].text = response.address;
-                                            }
-                                            if (response.description) {
-                                                descriptionLine.text = response.description;
-                                                descriptionCheckbox.checked = true;
-                                            }
-                                        }
+                                        const description = descriptionLine.text;
+                                        const field = recipientRepeater.itemAt(index).children[1].children[0];
+                                        TxUtils.handleOpenAliasResolution(openAlias, description,
+                                            function() {
+                                                return field.text === openAlias && descriptionLine.text === description;
+                                            },
+                                            function(response) {
+                                                if (response.confirm && response.address) {
+                                                    const resolvedAddress = response.address;
+                                                    const resolvedDescription = response.description;
+                                                    oa_confirm(openAlias, resolvedAddress, function() {
+                                                        field.text = resolvedAddress;
+                                                        if (resolvedDescription) {
+                                                            descriptionLine.text = resolvedDescription;
+                                                            descriptionCheckbox.checked = true;
+                                                        }
+                                                    });
+                                                    return;
+                                                }
+                                                if (response.message) {
+                                                    oa_message(response.message);
+                                                }
+                                                if (response.address) {
+                                                    field.text = response.address;
+                                                }
+                                                if (response.description) {
+                                                    descriptionLine.text = response.description;
+                                                    descriptionCheckbox.checked = true;
+                                                }
+                                            });
                                     }
                                 }
                             }

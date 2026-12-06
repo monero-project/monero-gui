@@ -395,6 +395,14 @@ QString WalletManager::resolveOpenAlias(const QString &address) const
     res = std::string(dnssec_valid ? "true" : "false") + "|" + res;
     return QString::fromStdString(res);
 }
+
+void WalletManager::resolveOpenAliasAsync(const QString &address, const QJSValue &callback)
+{
+    m_scheduler.run([this, address] {
+        return QJSValueList({resolveOpenAlias(address)});
+    }, callback);
+}
+
 bool WalletManager::parse_uri(const QString &uri, QString &address, QString &payment_id, uint64_t &amount, QString &tx_description, QString &recipient_name, QVector<QString> &unknown_parameters, QString &error) const
 {
     QMutexLocker locker(&m_mutex);

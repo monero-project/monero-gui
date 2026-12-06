@@ -79,8 +79,17 @@ function isValidOpenAliasAddress(address) {
     return isNaN(parseInt(lastPart)) || lastPart !== parseInt(lastPart).toString();
 }
 
-function handleOpenAliasResolution(address, descriptionText) {
-    const result = walletManager.resolveOpenAlias(address);
+function handleOpenAliasResolution(address, descriptionText, isCurrent, callback) {
+    // The DNS lookup runs off the GUI thread. The response is dropped if the inputs changed while it was pending.
+    walletManager.resolveOpenAliasAsync(address, function(result) {
+        if (!isCurrent()) {
+            return;
+        }
+        callback(openAliasResponse(address, descriptionText, result));
+    });
+}
+
+function openAliasResponse(address, descriptionText, result) {
     if (!result) {
         return { message: qsTr("No address found") };
     }
