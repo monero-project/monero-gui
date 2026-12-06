@@ -78,6 +78,7 @@ target_include_directories(monero-wallet-gui PUBLIC
 	${CMAKE_CURRENT_SOURCE_DIR}/model
 	${CMAKE_CURRENT_SOURCE_DIR}/QR-Code-scanner
 	${CMAKE_CURRENT_SOURCE_DIR}/zxcvbn-c
+    PRIVATE ${UNBOUND_INCLUDE_DIR}
 )
 
 if(QML_TESTS)
