@@ -79,13 +79,16 @@ function isValidOpenAliasAddress(address) {
     return isNaN(parseInt(lastPart)) || lastPart !== parseInt(lastPart).toString();
 }
 
-function handleOpenAliasResolution(address, descriptionText, isCurrent, callback) {
-    // The DNS lookup runs off the GUI thread. The response is dropped if the inputs changed while it was pending.
+// Resolves an OpenAlias without blocking the GUI thread.
+function handleOpenAliasResolution(address, isCurrent, getDescription, onResult, onDropped) {
     walletManager.resolveOpenAliasAsync(address, function(result) {
         if (!isCurrent()) {
+            if (onDropped) {
+                onDropped();
+            }
             return;
         }
-        callback(openAliasResponse(address, descriptionText, result));
+        onResult(openAliasResponse(address, getDescription(), result));
     });
 }
 

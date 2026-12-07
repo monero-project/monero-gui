@@ -1905,6 +1905,39 @@ ApplicationWindow {
         }
     }
 
+    // Dedicated OpenAlias dialogs
+        StandardDialog {
+        z: parent.z + 1
+        anchors.fill: parent
+        id: transferOaConfirmDialog
+        property var onAcceptedCallback
+        property var onRejectedCallback
+        onAccepted:  {
+            if (onAcceptedCallback)
+                onAcceptedCallback()
+        }
+        onRejected: {
+            if (onRejectedCallback)
+                onRejectedCallback();
+        }
+    }
+
+    StandardDialog {
+        z: parent.z + 1
+        anchors.fill: parent
+        id: addressBookOaConfirmDialog
+        property var onAcceptedCallback
+        property var onRejectedCallback
+        onAccepted:  {
+            if (onAcceptedCallback)
+                onAcceptedCallback()
+        }
+        onRejected: {
+            if (onRejectedCallback)
+                onRejectedCallback();
+        }
+    }
+
     MoneroComponents.UpdateDialog {
         id: updateDialog
 
