@@ -48,8 +48,21 @@ Rectangle {
     property alias addressbookHeight: mainLayout.height
     property bool selectAndSend: false
     property bool editEntry: false
+    // One pending lookup per page: starting another Resolve cancels the previous
+    // one so at most one OpenAlias dialog can be open at a time.
+    property int oaRequestId: 0
 
     Clipboard { id: clipboard }
+
+    Connections {
+        target: appWindow
+        function onCurrentWalletChanged() {
+            // Invalidate in-flight lookups when the wallet is closed or switched.
+            ++root.oaRequestId;
+            oaPopup.close()
+            addressBookOaConfirmDialog.close()
+        }
+    }
 
     ColumnLayout {
         id: mainLayout
@@ -389,29 +402,57 @@ Rectangle {
                 enabled : visible
                 onClicked: {
                     const openAlias = addressLine.text;
-                    const response = TxUtils.handleOpenAliasResolution(addressLine.text, descriptionLine.text);
-                    if (response) {
-                        if (response.confirm && response.address) {
-                            const resolvedAddress = response.address;
-                            const resolvedDescription = response.description;
-                            oa_confirm(openAlias, resolvedAddress, function() {
-                                addressLine.text = resolvedAddress;
-                                if (resolvedDescription) {
-                                    descriptionLine.text = resolvedDescription;
-                                }
-                            });
-                            return;
-                        }
-                        if (response.message) {
-                            oa_message(response.message);
-                        }
-                        if (response.address) {
-                            addressLine.text = response.address;
-                        }
-                        if (response.description) {
-                            descriptionLine.text = response.description;
+                    const requestId = ++root.oaRequestId;
+                    const wallet = currentWallet;
+
+                    function isCurrent() {
+                        return root.oaRequestId === requestId
+                            && currentWallet === wallet
+                            && middlePanel.currentView === root
+                            && addressLine.text === openAlias;
+                    }
+
+                    function onDropped(message) {
+                        if (middlePanel.currentView === root && currentWallet === wallet) {
+                            appWindow.showStatusMessage(message || qsTr("OpenAlias lookup was canceled") + translationManager.emptyString, 3);
                         }
                     }
+
+                    TxUtils.handleOpenAliasResolution(openAlias,
+                        isCurrent,
+                        function() {
+                            return descriptionLine.text;
+                        },
+                        function(response) {
+                            if (!root.oa_canApplyResult()) {
+                                onDropped(qsTr("OpenAlias result discarded because another dialog is open") + translationManager.emptyString);
+                                return;
+                            }
+                            if (response.confirm && response.address) {
+                                const resolvedAddress = response.address;
+                                const resolvedDescription = response.description;
+                                oa_confirm(openAlias, resolvedAddress, function() {
+                                    if (!isCurrent()) {
+                                        return;
+                                    }
+                                    addressLine.text = resolvedAddress;
+                                    if (resolvedDescription) {
+                                        descriptionLine.text = resolvedDescription;
+                                    }
+                                });
+                                return;
+                            }
+                            if (response.message) {
+                                oa_message(response.message);
+                            }
+                            if (response.address) {
+                                addressLine.text = response.address;
+                            }
+                            if (response.description) {
+                                descriptionLine.text = response.description;
+                            }
+                        },
+                        onDropped);
                 }
             }
 
@@ -545,16 +586,25 @@ Rectangle {
     }
 
     function oa_confirm(openAlias, resolvedAddress, onAccepted) {
-      confirmationDialog.title = qsTr("OpenAlias warning") + translationManager.emptyString
-      confirmationDialog.text = qsTr("Address found, but the DNSSEC signatures could not be verified, so this address may be spoofed.") + "\n\n" +
-                                qsTr("OpenAlias: ") + openAlias + "\n\n" +
-                                qsTr("Resolved address: ") + resolvedAddress + "\n\n" +
-                                qsTr("Only use this address if you trust this OpenAlias result.") + translationManager.emptyString
-      confirmationDialog.cancelText = qsTr("Cancel") + translationManager.emptyString
-      confirmationDialog.okText = qsTr("Use address") + translationManager.emptyString
-      confirmationDialog.onAcceptedCallback = onAccepted
-      confirmationDialog.onRejectedCallback = null
-      confirmationDialog.open()
+      addressBookOaConfirmDialog.title = qsTr("OpenAlias warning") + translationManager.emptyString
+      addressBookOaConfirmDialog.text = qsTr("Address found, but the DNSSEC signatures could not be verified, so this address may be spoofed.") + "\n\n" +
+                             qsTr("OpenAlias: ") + openAlias + "\n\n" +
+                             qsTr("Resolved address: ") + resolvedAddress + "\n\n" +
+                             qsTr("Only use this address if you trust this OpenAlias result.") + translationManager.emptyString
+      addressBookOaConfirmDialog.cancelText = qsTr("Cancel") + translationManager.emptyString
+      addressBookOaConfirmDialog.okText = qsTr("Use address") + translationManager.emptyString
+      addressBookOaConfirmDialog.onAcceptedCallback = onAccepted
+      addressBookOaConfirmDialog.onRejectedCallback = null
+      addressBookOaConfirmDialog.open()
+    }
+
+    function oa_canApplyResult() {
+      return middlePanel.currentView === root
+          && !oaPopup.visible && !addressBookOaConfirmDialog.visible
+          && !confirmationDialog.visible && !informationPopup.visible
+          && !passwordDialog.visible && !txConfirmationPopup.visible
+          && !inputDialog.visible && !devicePassphraseDialog.visible
+          && !updateDialog.visible && !remoteNodeDialog.visible;
     }
 
     MoneroComponents.StandardDialog {
@@ -568,6 +618,7 @@ Rectangle {
             }
         }
     }
+
     function onPageCompleted() {
         console.log("adress book");
         addressBookListView.model = currentWallet.addressBookModel;
@@ -575,6 +626,10 @@ Rectangle {
     }
 
     function onPageClosed() {
+        // Discard any lookup that has not returned yet, and dismiss its dialog.
+        ++root.oaRequestId;
+        oaPopup.close()
+        addressBookOaConfirmDialog.close()
         root.selectAndSend = false;
         root.editEntry = false;
         clearFields();

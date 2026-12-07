@@ -54,6 +54,8 @@ Rectangle {
     property alias transferHeight2: advancedLayout.height
     property int mixin: 15  // (ring size 16)
     property string warningContent: ""
+    // One pending lookup per page
+    property int oaRequestId: 0
     property string sendButtonWarning: {
         // Currently opened wallet is not view-only
         if (appWindow.viewOnly) {
@@ -106,16 +108,38 @@ Rectangle {
     }
 
     function oa_confirm(openAlias, resolvedAddress, onAccepted) {
-      confirmationDialog.title = qsTr("OpenAlias warning") + translationManager.emptyString
-      confirmationDialog.text = qsTr("Address found, but the DNSSEC signatures could not be verified, so this address may be spoofed.") + "\n\n" +
-                                qsTr("OpenAlias: ") + openAlias + "\n\n" +
-                                qsTr("Resolved address: ") + resolvedAddress + "\n\n" +
-                                qsTr("Only use this address if you trust this OpenAlias result.") + translationManager.emptyString
-      confirmationDialog.cancelText = qsTr("Cancel") + translationManager.emptyString
-      confirmationDialog.okText = qsTr("Use address") + translationManager.emptyString
-      confirmationDialog.onAcceptedCallback = onAccepted
-      confirmationDialog.onRejectedCallback = null
-      confirmationDialog.open()
+      transferOaConfirmDialog.title = qsTr("OpenAlias warning") + translationManager.emptyString
+      transferOaConfirmDialog.text = qsTr("Address found, but the DNSSEC signatures could not be verified, so this address may be spoofed.") + "\n\n" +
+                             qsTr("OpenAlias: ") + openAlias + "\n\n" +
+                             qsTr("Resolved address: ") + resolvedAddress + "\n\n" +
+                             qsTr("Only use this address if you trust this OpenAlias result.") + translationManager.emptyString
+      transferOaConfirmDialog.cancelText = qsTr("Cancel") + translationManager.emptyString
+      transferOaConfirmDialog.okText = qsTr("Use address") + translationManager.emptyString
+      transferOaConfirmDialog.onAcceptedCallback = onAccepted
+      transferOaConfirmDialog.onRejectedCallback = null
+      transferOaConfirmDialog.open()
+    }
+
+    function oa_canApplyResult() {
+      return middlePanel.currentView === root
+          && !oaPopup.visible && !transferOaConfirmDialog.visible
+          && !confirmationDialog.visible && !informationPopup.visible
+          && !passwordDialog.visible && !txConfirmationPopup.visible
+          && !inputDialog.visible && !devicePassphraseDialog.visible
+          && !updateDialog.visible && !remoteNodeDialog.visible
+          && !signTxDialog.visible && !submitTxDialog.visible
+          && !exportOutputsDialog.visible && !importOutputsDialog.visible
+          && !exportKeyImagesDialog.visible && !importKeyImagesDialog.visible;
+    }
+
+    Connections {
+        target: appWindow
+        function onCurrentWalletChanged() {
+            // Invalidate in-flight lookups when the wallet is closed or switched.
+            ++root.oaRequestId;
+            oaPopup.close()
+            transferOaConfirmDialog.close()
+        }
     }
 
     function fillPaymentDetails(address, payment_id, amount, tx_description, recipient_name) {
@@ -442,31 +466,62 @@ Rectangle {
                                     visible: TxUtils.isValidOpenAliasAddress(address)
                                     onClicked: {
                                         const openAlias = address;
-                                        const response = TxUtils.handleOpenAliasResolution(address, descriptionLine.text);
-                                        if (response) {
-                                            if (response.confirm && response.address) {
-                                                const resolvedAddress = response.address;
-                                                const resolvedDescription = response.description;
-                                                oa_confirm(openAlias, resolvedAddress, function() {
-                                                    recipientRepeater.itemAt(index).children[1].children[0].text = resolvedAddress;
-                                                    if (resolvedDescription) {
-                                                        descriptionLine.text = resolvedDescription;
-                                                        descriptionCheckbox.checked = true;
-                                                    }
-                                                });
-                                                return;
-                                            }
-                                            if (response.message) {
-                                                oa_message(response.message);
-                                            }
-                                            if (response.address) {
-                                                recipientRepeater.itemAt(index).children[1].children[0].text = response.address;
-                                            }
-                                            if (response.description) {
-                                                descriptionLine.text = response.description;
-                                                descriptionCheckbox.checked = true;
+                                        const requestId = ++root.oaRequestId;
+                                        const wallet = currentWallet;
+                                        const field = recipientRepeater.itemAt(index).children[1].children[0];
+
+                                        function isCurrent() {
+                                            return root.oaRequestId === requestId
+                                                && currentWallet === wallet
+                                                && middlePanel.currentView === root
+                                                && field && field.text === openAlias;
+                                        }
+
+                                        function onDropped(message) {
+                                            if (middlePanel.currentView === root && currentWallet === wallet) {
+                                                appWindow.showStatusMessage(message || qsTr("OpenAlias lookup was canceled") + translationManager.emptyString, 3);
                                             }
                                         }
+
+                                        TxUtils.handleOpenAliasResolution(openAlias,
+                                            isCurrent,
+                                            function() {
+                                                // Read the note at response time: typing while the lookup
+                                                // is pending must not make the resolution disappear.
+                                                return descriptionLine.text;
+                                            },
+                                            function(response) {
+                                                if (!root.oa_canApplyResult()) {
+                                                    onDropped(qsTr("OpenAlias result discarded because another dialog is open") + translationManager.emptyString);
+                                                    return;
+                                                }
+                                                if (response.confirm && response.address) {
+                                                    const resolvedAddress = response.address;
+                                                    const resolvedDescription = response.description;
+                                                    oa_confirm(openAlias, resolvedAddress, function() {
+                                                        if (!isCurrent()) {
+                                                            return;
+                                                        }
+                                                        field.text = resolvedAddress;
+                                                        if (resolvedDescription) {
+                                                            descriptionLine.text = resolvedDescription;
+                                                            descriptionCheckbox.checked = true;
+                                                        }
+                                                    });
+                                                    return;
+                                                }
+                                                if (response.message) {
+                                                    oa_message(response.message);
+                                                }
+                                                if (response.address) {
+                                                    field.text = response.address;
+                                                }
+                                                if (response.description) {
+                                                    descriptionLine.text = response.description;
+                                                    descriptionCheckbox.checked = true;
+                                                }
+                                            },
+                                            onDropped);
                                     }
                                 }
                             }
@@ -1188,6 +1243,13 @@ Rectangle {
     function onPageCompleted() {
         console.log("transfer page loaded")
         updateStatus();
+    }
+
+    function onPageClosed() {
+        // Discard any lookup that has not returned yet, and dismiss its dialog.
+        ++root.oaRequestId;
+        oaPopup.close()
+        transferOaConfirmDialog.close()
     }
 
     //TODO: Add daemon sync status
