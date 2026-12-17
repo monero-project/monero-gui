@@ -92,6 +92,11 @@ if(APPLE OR (WIN32 AND NOT STATIC))
                            COMMAND "${CMAKE_COMMAND}" -E env PATH="${_qt_bin_dir}" "${WINDEPLOYQT_EXECUTABLE}" "$<TARGET_FILE:monero-wallet-gui>" -no-translations -qmldir="${CMAKE_SOURCE_DIR}" -qmlimport="${_qt_qml_dir}"
                            COMMENT "Running windeployqt..."
         )
+
+        find_package(ICU REQUIRED COMPONENTS uc)
+        string(REPLACE "." ";" _icu_version_parts "${ICU_VERSION}")
+        list(GET _icu_version_parts 0 _icu_major)
+
         set(WIN_DEPLOY_DLLS
             libboost_chrono-mt.dll
             libboost_filesystem-mt.dll
@@ -108,8 +113,6 @@ if(APPLE OR (WIN32 AND NOT STATIC))
             libwinpthread-1.dll
             libstdc++-6.dll
             libpng16-16.dll
-            libpcre16-0.dll
-            libpcre-1.dll
             liblzma-5.dll
             libjpeg-8.dll
             libintl-8.dll
@@ -119,6 +122,7 @@ if(APPLE OR (WIN32 AND NOT STATIC))
             libglib-2.0-0.dll
             libfreetype-6.dll
             libbz2-1.dll
+            libpcre2-8-0.dll
             libpcre2-16-0.dll
             libhidapi-0.dll
             libdouble-conversion.dll
@@ -132,11 +136,11 @@ if(APPLE OR (WIN32 AND NOT STATIC))
             libssl-4-x64.dll
             libcrypto-4-x64.dll
             #icu
-            libicudt78.dll
-            libicuin78.dll
-            libicuio78.dll
-            libicutu78.dll
-            libicuuc78.dll
+            libicudt${_icu_major}.dll
+            libicuin${_icu_major}.dll
+            libicuio${_icu_major}.dll
+            libicutu${_icu_major}.dll
+            libicuuc${_icu_major}.dll
         )
 
         # Boost Regex is header-only since 1.77
