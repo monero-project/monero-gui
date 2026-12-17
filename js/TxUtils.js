@@ -61,9 +61,7 @@ function checkSignature(signature) {
             return false;
         return check256(signature, signature.length);
     } else if (signature.indexOf("ReserveProofV") === 0) {
-        if ((signature.length - 14) % 447 != 0)
-            return false;
-        return check256(signature, signature.length);
+        return signature.length > 14;
     }
     return false;
 }
