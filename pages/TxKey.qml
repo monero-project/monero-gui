@@ -112,7 +112,7 @@ Rectangle {
                 enabled: getProofAddressLine.text.length === 0 && getProofTxIdLine.text.length === 0
                 readonly property string atomicAmount: walletManager.atomicAmount(text)
                 readonly property int balanceComparison: walletManager.compareAtomicAmounts(
-                    atomicAmount, appWindow.getUnlockedBalance())
+                    atomicAmount, appWindow.unlockedBalance)
                 error: balanceComparison > 0
                 onTextChanged: {
                     text = text.trim().replace(",", ".");

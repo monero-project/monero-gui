@@ -55,7 +55,7 @@ Rectangle {
     property int mixin: 15  // (ring size 16)
     property string warningContent: ""
     readonly property bool hasSufficientFunds: walletManager.compareAtomicAmounts(
-        recipientModel.getAmountTotal(), appWindow.getUnlockedBalance()) <= 0
+        recipientModel.getAmountTotal(), appWindow.unlockedBalance) <= 0
     property string sendButtonWarning: {
         // Currently opened wallet is not view-only
         if (appWindow.viewOnly) {
@@ -232,7 +232,7 @@ Rectangle {
                 for (var index = 0; index < recipientModel.count; ++index) {
                     const amount = recipientModel.get(index).amount;
                     if (amount == "(all)") {
-                        return appWindow.getUnlockedBalance();
+                        return appWindow.unlockedBalance;
                     }
                     sum.push(amount || "0");
                 }
@@ -503,14 +503,13 @@ Rectangle {
                                 placeholderLeftMargin: 0
                                 placeholderText: "0.00"
                                 text: amount
+                                error: walletManager.compareAtomicAmounts(
+                                    walletManager.atomicAmount(text), appWindow.unlockedBalance) > 0
                                 onTextChanged: {
                                     text = text.trim().replace(",", ".");
                                     const corrected = Utils.stripLeadingZeros(text, cursorPosition);
                                     text = corrected.text;
                                     cursorPosition = corrected.cursorPosition;
-                                    error = walletManager.compareAtomicAmounts(
-                                        walletManager.atomicAmount(text), appWindow.getUnlockedBalance()) > 0;
-
                                     amount = text;
                                 }
                                 validator: RegularExpressionValidator {

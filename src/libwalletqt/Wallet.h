@@ -83,6 +83,7 @@ class Wallet : public QObject, public PassprasePrompter
     Q_PROPERTY(NetworkType::Type nettype READ nettype)
 //    Q_PROPERTY(ConnectionStatus connected READ connected)
     Q_PROPERTY(quint32 currentSubaddressAccount READ currentSubaddressAccount NOTIFY currentSubaddressAccountChanged)
+    Q_PROPERTY(QString currentAccountUnlockedBalance READ currentAccountUnlockedBalance NOTIFY currentAccountUnlockedBalanceChanged)
     Q_PROPERTY(bool synchronized READ synchronized)
     Q_PROPERTY(QString errorString READ errorString)
     Q_PROPERTY(TransactionHistory * history READ history)
@@ -200,6 +201,7 @@ public:
     Q_INVOKABLE QString unlockedBalance() const;
     Q_INVOKABLE QString unlockedBalance(quint32 accountIndex) const;
     Q_INVOKABLE QString unlockedBalanceAll() const;
+    QString currentAccountUnlockedBalance() const;
 
     //! account/address management
     quint32 currentSubaddressAccount() const;
@@ -279,7 +281,7 @@ public:
     Q_INVOKABLE UnsignedTransaction * loadTxFile(const QString &fileName);
 
     //! Submit a transfer from file
-    Q_INVOKABLE bool submitTxFile(const QString &fileName) const;
+    Q_INVOKABLE bool submitTxFile(const QString &fileName);
 
     //! asynchronous transaction commit
     Q_INVOKABLE void commitTransactionAsync(PendingTransaction * t);
@@ -426,6 +428,7 @@ signals:
 
     void connectionStatusChanged(int status) const;
     void currentSubaddressAccountChanged() const;
+    void currentAccountUnlockedBalanceChanged();
     void disconnectedChanged() const;
     void initializingChanged() const;
     void proxyAddressChanged() const;
@@ -470,6 +473,7 @@ private:
     bool refreshing() const;
     void refreshingSet(bool value);
     void setConnectionStatus(ConnectionStatus value);
+    void updateCurrentAccountUnlockedBalance();
     QString getProxyAddress() const;
     void startRefreshThread();
 
@@ -498,6 +502,7 @@ private:
     std::atomic<bool> m_initialized;
     std::atomic<bool> m_initializing;
     uint32_t m_currentSubaddressAccount;
+    QString m_currentAccountUnlockedBalance;
     Subaddress * m_subaddress;
     mutable SubaddressModel * m_subaddressModel;
     SubaddressAccount * m_subaddressAccount;

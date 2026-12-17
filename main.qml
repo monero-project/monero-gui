@@ -73,6 +73,7 @@ ApplicationWindow {
     property alias persistentSettings : persistentSettings
     property string accountsDir: !portableSettings.portable ? moneroAccountsDir : portableSettings.portableFolderName + "/wallets"
     property var currentWallet;
+    readonly property string unlockedBalance: currentWallet ? currentWallet.currentAccountUnlockedBalance : "0"
     property bool disconnected: currentWallet ? currentWallet.disconnected : false
     property var transaction;
     property double transactionRequestId: 0
@@ -513,13 +514,6 @@ ApplicationWindow {
         return path.replace(/.*[\/\\]/, '').replace(/\.keys$/, '')
     }
 
-    function getUnlockedBalance() {
-        if(!currentWallet){
-            return "0"
-        }
-        return currentWallet.unlockedBalance()
-    }
-
     function updateBalance() {
         if (!currentWallet)
             return;
@@ -528,7 +522,7 @@ ApplicationWindow {
         var balanceU = "?.??";
         if(!hideBalanceForced && !persistentSettings.hideBalance){
             balance = walletManager.displayAmount(currentWallet.balance());
-            balanceU = walletManager.displayAmount(currentWallet.unlockedBalance());
+            balanceU = walletManager.displayAmount(unlockedBalance);
         }
 
         if (persistentSettings.fiatPriceEnabled) {
