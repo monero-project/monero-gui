@@ -404,34 +404,52 @@ bool Wallet::viewOnly() const
     return m_walletImpl->watchOnly();
 }
 
-quint64 Wallet::balance() const
+QString Wallet::balance() const
 {
     return balance(m_currentSubaddressAccount);
 }
 
-quint64 Wallet::balance(quint32 accountIndex) const
+QString Wallet::balance(quint32 accountIndex) const
 {
-    return m_walletImpl->balance(accountIndex);
+    return QString::number(m_walletImpl->balance(accountIndex));
 }
 
-quint64 Wallet::balanceAll() const
+QString Wallet::balanceAll() const
 {
-    return m_walletImpl->balanceAll();
+    return QString::number(m_walletImpl->balanceAll());
 }
 
-quint64 Wallet::unlockedBalance() const
+QString Wallet::unlockedBalance() const
 {
     return unlockedBalance(m_currentSubaddressAccount);
 }
 
-quint64 Wallet::unlockedBalance(quint32 accountIndex) const
+QString Wallet::unlockedBalance(quint32 accountIndex) const
 {
-    return m_walletImpl->unlockedBalance(accountIndex);
+    return QString::number(m_walletImpl->unlockedBalance(accountIndex));
 }
 
-quint64 Wallet::unlockedBalanceAll() const
+QString Wallet::unlockedBalanceAll() const
 {
-    return m_walletImpl->unlockedBalanceAll();
+    return QString::number(m_walletImpl->unlockedBalanceAll());
+}
+
+QString Wallet::currentAccountUnlockedBalance() const
+{
+    return m_currentAccountUnlockedBalance;
+}
+
+void Wallet::updateCurrentAccountUnlockedBalance()
+{
+    if (m_scheduler.stopping())
+        return;
+
+    const QString balance = unlockedBalance();
+    if (balance == m_currentAccountUnlockedBalance)
+        return;
+
+    m_currentAccountUnlockedBalance = balance;
+    emit currentAccountUnlockedBalanceChanged();
 }
 
 quint32 Wallet::currentSubaddressAccount() const
@@ -556,7 +574,10 @@ bool Wallet::exportKeyImages(const QString& path, bool all)
 
 bool Wallet::importKeyImages(const QString& path)
 {
-    return m_walletImpl->importKeyImages(path.toStdString());
+    const bool result = m_walletImpl->importKeyImages(path.toStdString());
+    if (result)
+        emit updated();
+    return result;
 }
 
 bool Wallet::exportOutputs(const QString& path, bool all) {
@@ -564,7 +585,10 @@ bool Wallet::exportOutputs(const QString& path, bool all) {
 }
 
 bool Wallet::importOutputs(const QString& path) {
-    return m_walletImpl->importOutputs(path.toStdString());
+    const bool result = m_walletImpl->importOutputs(path.toStdString());
+    if (result)
+        emit updated();
+    return result;
 }
 
 bool Wallet::scanTransactions(const QVector<QString> &txids)
@@ -574,7 +598,10 @@ bool Wallet::scanTransactions(const QVector<QString> &txids)
     {
         c.push_back(v.toStdString());
     }
-    return m_walletImpl->scanTransactions(c);
+    const bool result = m_walletImpl->scanTransactions(c);
+    if (result)
+        emit updated();
+    return result;
 }
 
 void Wallet::setupBackgroundSync(const Wallet::BackgroundSyncType background_sync_type, const QString &wallet_password)
@@ -781,10 +808,13 @@ UnsignedTransaction * Wallet::loadTxFile(const QString &fileName)
     return result;
 }
 
-bool Wallet::submitTxFile(const QString &fileName) const
+bool Wallet::submitTxFile(const QString &fileName)
 {
     qDebug() << "Trying to submit " << fileName;
-    return m_walletImpl->submitTransaction(fileName.toStdString());
+    const bool result = m_walletImpl->submitTransaction(fileName.toStdString());
+    if (result)
+        emit updated();
+    return result;
 }
 
 void Wallet::commitTransactionAsync(PendingTransaction *t)
@@ -808,7 +838,7 @@ void Wallet::disposeTransaction(UnsignedTransaction *t)
 
 void Wallet::estimateTransactionFeeAsync(
     const QVector<QString> &destinationAddresses,
-    const QVector<quint64> &amounts,
+    const QVector<QString> &amounts,
     PendingTransaction::Priority priority,
     const QJSValue &callback)
 {
@@ -823,7 +853,8 @@ void Wallet::estimateTransactionFeeAsync(
             destinations.reserve(destinationAddresses.size());
             for (size_t index = 0; index < destinationAddresses.size(); ++index)
             {
-                destinations.emplace_back(std::make_pair(destinationAddresses[index].toStdString(), amounts[index]));
+                destinations.emplace_back(destinationAddresses[index].toStdString(),
+                                          Monero::Wallet::amountFromString(amounts[index].toStdString()));
             }
 
             const uint64_t fee = m_walletImpl->estimateTransactionFee(
@@ -1122,8 +1153,11 @@ QString Wallet::make_uri(const QString &address, const QString &amount, const QS
 bool Wallet::rescanSpent()
 {
     QMutexLocker locker(&m_asyncMutex);
-
-    return m_walletImpl->rescanSpent();
+    const bool result = m_walletImpl->rescanSpent();
+    locker.unlock();
+    if (result)
+        emit updated();
+    return result;
 }
 
 bool Wallet::useForkRules(quint8 required_version, quint64 earlyBlocks) const
@@ -1261,6 +1295,15 @@ Wallet::Wallet(Monero::Wallet *w, QObject *parent)
     m_walletListener = new WalletListenerImpl(this);
     m_walletImpl->setListener(m_walletListener);
     m_currentSubaddressAccount = getCacheAttribute(ATTRIBUTE_SUBADDRESS_ACCOUNT).toUInt();
+    m_currentAccountUnlockedBalance = unlockedBalance();
+
+    // Funds can unlock at a new height without a transaction event.
+    connect(this, &Wallet::updated, this, &Wallet::updateCurrentAccountUnlockedBalance);
+    connect(this, &Wallet::heightRefreshed, this, &Wallet::updateCurrentAccountUnlockedBalance);
+    connect(this, &Wallet::currentSubaddressAccountChanged, this, &Wallet::updateCurrentAccountUnlockedBalance);
+    connect(this, &Wallet::backgroundSyncStopped, this, &Wallet::updateCurrentAccountUnlockedBalance);
+    connect(this, &Wallet::transactionCommitted, this, &Wallet::updateCurrentAccountUnlockedBalance);
+
     // start cache timers
     m_connectionStatusTime.start();
     m_daemonBlockChainHeightTime.start();
