@@ -31,17 +31,24 @@
 #include "wallet/api/wallet2_api.h"
 #include "zxcvbn-c/zxcvbn.h"
 #include "QRCodeImageProvider.h"
+#include "common/dns_utils.h"
+#include <cstdlib>
+#include <optional>
+#include <utility>
+#include <unbound.h>
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QFile>
 #include <QFileInfo>
 #include <QDir>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QUrl>
 #include <QtConcurrent/QtConcurrent>
 #include <QMutex>
 #include <QMutexLocker>
 #include <QString>
+#include <QTimer>
 
 #include "qt/updater.h"
 #include "qt/ScopeGuard.h"
@@ -388,13 +395,149 @@ bool WalletManager::isDaemonLocal(const QString &daemon_address) const
     return daemon_address.isEmpty() ? false : Monero::Utils::isAddressLocal(daemon_address.toStdString());
 }
 
-QString WalletManager::resolveOpenAlias(const QString &address) const
+struct WalletManager::OpenAliasLookup
 {
-    bool dnssec_valid = false;
-    std::string res = m_pimpl->resolveOpenAlias(address.toStdString(), dnssec_valid);
-    res = std::string(dnssec_valid ? "true" : "false") + "|" + res;
-    return QString::fromStdString(res);
+    using Context = std::unique_ptr<ub_ctx, decltype(&ub_ctx_delete)>;
+    using Result = std::unique_ptr<ub_result, decltype(&ub_resolve_free)>;
+
+    explicit OpenAliasLookup(WalletManager &manager) : manager(manager)
+    {
+        // Poll on the GUI thread
+        pollTimer.setInterval(50);
+        connect(&pollTimer, &QTimer::timeout, &manager, [this] { poll(); });
+    }
+
+    void start(const QString &address, QJSValue onFinished)
+    {
+        hostname = address.toUtf8();
+        const auto at = hostname.indexOf('@');
+        if (at >= 0)
+            hostname[at] = '.';
+
+        if (!context) {
+            const char *dnsPublic = std::getenv("DNS_PUBLIC");
+            checkingSystemDns = !dnsPublic;
+            context = makeContext(dnsPublic);
+        }
+
+        if (!query(checkingSystemDns ? "updates.moneropulse.org" : hostname.constData())) {
+            onFinished.call({QString()});
+            return;
+        }
+        callback = std::move(onFinished);
+        elapsed.start();
+        pollTimer.start();
+        emit manager.openAliasLookupInProgressChanged();
+    }
+
+    static Context makeContext(const char *dnsPublic)
+    {
+        Context resolver(ub_ctx_create(), ub_ctx_delete);
+        auto *ctx = resolver.get();
+        if (!ctx || ub_ctx_async(ctx, 1) != 0)
+            return {nullptr, ub_ctx_delete};
+
+        // Keep these root trust anchors in sync with monero/src/common/dns_utils.cpp.
+        if (ub_ctx_add_ta(ctx, ". IN DS 20326 8 2 E06D44B80B8F1D39A95C0B0D7C65D08458E880409BBC683457104237C7F8EC8D") != 0
+            || ub_ctx_add_ta(ctx, ". IN DS 38696 8 2 683D2D0ACB8C9B712A1948B27F741219298D0A450D612C483AF444A4C0FB2B16") != 0)
+            return {nullptr, ub_ctx_delete};
+
+        const auto servers = dnsPublic ? tools::dns_utils::parse_dns_public(dnsPublic) : std::vector<std::string>{};
+        if (servers.empty()) {
+            ub_ctx_resolvconf(ctx, nullptr);
+            ub_ctx_hosts(ctx, nullptr);
+            return resolver;
+        }
+
+        for (const auto &server : servers) {
+            if (ub_ctx_set_fwd(ctx, server.c_str()) != 0)
+                return {nullptr, ub_ctx_delete};
+        }
+        if (ub_ctx_set_option(ctx, "do-udp:", "no") != 0 || ub_ctx_set_option(ctx, "do-tcp:", "yes") != 0)
+            return {nullptr, ub_ctx_delete};
+        return resolver;
+    }
+
+    bool query(const char *name)
+    {
+        if (context && ub_resolve_async(context.get(), name, tools::DNS_TYPE_TXT, tools::DNS_CLASS_IN, this,
+                [](void *data, int, ub_result *answer) {
+                    // A failed query completes with a null answer.
+                    static_cast<OpenAliasLookup *>(data)->result.emplace(answer, ub_resolve_free);
+                }, nullptr) == 0)
+            return true;
+        context.reset();
+        return false;
+    }
+
+    void poll()
+    {
+        if (elapsed.elapsed() >= 30000 || (ub_poll(context.get()) && ub_process(context.get()) != 0)) {
+            context.reset();
+            finish({});
+            return;
+        }
+        if (!result)
+            return;
+
+        auto answer = std::move(*result);
+        result.reset();
+        const bool dnssecValid = answer && answer->secure && !answer->bogus;
+        if (std::exchange(checkingSystemDns, false)) {
+            // As with the core resolver, fall back to public TCP resolvers if
+            // the system resolver cannot validate Monero's DNSSEC probe.
+            if (!dnssecValid)
+                context = makeContext("tcp");
+            if (!query(hostname.constData()))
+                finish({});
+            return;
+        }
+
+        std::string address;
+        if (answer && answer->havedata) {
+            for (int i = 0; answer->data[i] && address.empty(); ++i) {
+                // Skip the TXT string length byte, as in Monero's resolver.
+                if (answer->len[i] > 0)
+                    address = tools::dns_utils::address_from_txt_record({answer->data[i] + 1, static_cast<size_t>(answer->len[i] - 1)});
+            }
+        }
+        finish((dnssecValid ? QStringLiteral("true|") : QStringLiteral("false|")) + QString::fromStdString(address));
+    }
+
+    void finish(const QString &address)
+    {
+        pollTimer.stop();
+        result.reset();
+        auto onFinished = std::exchange(callback, QJSValue());
+        emit manager.openAliasLookupInProgressChanged();
+        onFinished.call({address});
+    }
+
+    WalletManager &manager;
+    Context context{nullptr, ub_ctx_delete};
+    std::optional<Result> result;
+    QTimer pollTimer;
+    QElapsedTimer elapsed;
+    QJSValue callback;
+    QByteArray hostname;
+    bool checkingSystemDns = false;
+};
+
+bool WalletManager::openAliasLookupInProgress() const
+{
+    return m_openAliasLookup && m_openAliasLookup->pollTimer.isActive();
 }
+
+void WalletManager::resolveOpenAliasAsync(const QString &address, const QJSValue &callback)
+{
+    if (openAliasLookupInProgress() || !callback.isCallable())
+        return;
+
+    if (!m_openAliasLookup)
+        m_openAliasLookup = std::make_unique<OpenAliasLookup>(*this);
+    m_openAliasLookup->start(address, callback);
+}
+
 bool WalletManager::parse_uri(const QString &uri, QString &address, QString &payment_id, uint64_t &amount, QString &tx_description, QString &recipient_name, QVector<QString> &unknown_parameters, QString &error) const
 {
     QMutexLocker locker(&m_mutex);
@@ -574,6 +717,8 @@ WalletManager::WalletManager(QObject *parent)
 
 WalletManager::~WalletManager()
 {
+    // Deleting the resolver cancels outstanding DNS work during shutdown.
+    m_openAliasLookup.reset();
     m_scheduler.shutdownWaitForFinished();
 }
 

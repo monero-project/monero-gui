@@ -29,6 +29,7 @@
 #ifndef WALLETMANAGER_H
 #define WALLETMANAGER_H
 
+#include <memory>
 #include <QVariant>
 #include <QObject>
 #include <QUrl>
@@ -50,6 +51,7 @@ class WalletManager : public QObject, public PassprasePrompter
     Q_OBJECT
     Q_PROPERTY(bool connected READ connected)
     Q_PROPERTY(QString proxyAddress READ proxyAddress WRITE setProxyAddress NOTIFY proxyAddressChanged)
+    Q_PROPERTY(bool openAliasLookupInProgress READ openAliasLookupInProgress NOTIFY openAliasLookupInProgressChanged)
 
 public:
     explicit WalletManager(QObject *parent = 0);
@@ -176,7 +178,8 @@ public:
 
     Q_INVOKABLE double getPasswordStrength(const QString &password) const;
 
-    Q_INVOKABLE QString resolveOpenAlias(const QString &address) const;
+    bool openAliasLookupInProgress() const;
+    Q_INVOKABLE void resolveOpenAliasAsync(const QString &address, const QJSValue &callback);
     Q_INVOKABLE bool parse_uri(const QString &uri, QString &address, QString &payment_id, uint64_t &amount, QString &tx_description, QString &recipient_name, QVector<QString> &unknown_parameters, QString &error) const;
     Q_INVOKABLE QVariantMap parse_uri_to_object(const QString &uri) const;
     Q_INVOKABLE QString make_uri(const QString &address, const QString &amount = "", const QString &tx_description = "", const QString &recipient_name = "") const;
@@ -214,6 +217,7 @@ signals:
         const QString &secondSigner) const;
     void miningStatus(bool isMining) const;
     void proxyAddressChanged() const;
+    void openAliasLookupInProgressChanged();
 
 public slots:
 private:
@@ -221,6 +225,8 @@ private:
 
     bool isMining() const;
 
+    struct OpenAliasLookup;
+    std::unique_ptr<OpenAliasLookup> m_openAliasLookup;
     static WalletManager * m_instance;
     Monero::WalletManager * m_pimpl;
     mutable QMutex m_mutex;

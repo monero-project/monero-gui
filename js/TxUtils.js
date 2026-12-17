@@ -79,8 +79,20 @@ function isValidOpenAliasAddress(address) {
     return isNaN(parseInt(lastPart)) || lastPart !== parseInt(lastPart).toString();
 }
 
-function handleOpenAliasResolution(address, descriptionText) {
-    const result = walletManager.resolveOpenAlias(address);
+// Resolves an OpenAlias without blocking the GUI thread.
+function handleOpenAliasResolution(address, isCurrent, getDescription, onResult, onDropped) {
+    walletManager.resolveOpenAliasAsync(address, function(result) {
+        if (!isCurrent()) {
+            if (onDropped) {
+                onDropped();
+            }
+            return;
+        }
+        onResult(openAliasResponse(address, getDescription(), result));
+    });
+}
+
+function openAliasResponse(address, descriptionText, result) {
     if (!result) {
         return { message: qsTr("No address found") };
     }
