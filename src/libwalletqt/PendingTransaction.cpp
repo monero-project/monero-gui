@@ -47,19 +47,19 @@ bool PendingTransaction::commit()
     return m_pimpl->commit(m_fileName.toStdString());
 }
 
-quint64 PendingTransaction::amount() const
+QString PendingTransaction::amount() const
 {
-    return m_pimpl->amount();
+    return QString::number(m_pimpl->amount());
 }
 
-quint64 PendingTransaction::dust() const
+QString PendingTransaction::dust() const
 {
-    return m_pimpl->dust();
+    return QString::number(m_pimpl->dust());
 }
 
-quint64 PendingTransaction::fee() const
+QString PendingTransaction::fee() const
 {
-    return m_pimpl->fee();
+    return QString::number(m_pimpl->fee());
 }
 
 

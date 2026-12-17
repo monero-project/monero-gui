@@ -44,9 +44,9 @@ class PendingTransaction : public QObject
     Q_OBJECT
     Q_PROPERTY(Status status READ status)
     Q_PROPERTY(QString errorString READ errorString)
-    Q_PROPERTY(quint64 amount READ amount)
-    Q_PROPERTY(quint64 dust READ dust)
-    Q_PROPERTY(quint64 fee READ fee)
+    Q_PROPERTY(QString amount READ amount)
+    Q_PROPERTY(QString dust READ dust)
+    Q_PROPERTY(QString fee READ fee)
     Q_PROPERTY(QStringList txid READ txid)
     Q_PROPERTY(quint64 txCount READ txCount)
     Q_PROPERTY(QList<QVariant> subaddrIndices READ subaddrIndices)
@@ -70,9 +70,9 @@ public:
     Status status() const;
     QString errorString() const;
     Q_INVOKABLE bool commit();
-    quint64 amount() const;
-    quint64 dust() const;
-    quint64 fee() const;
+    QString amount() const;
+    QString dust() const;
+    QString fee() const;
     QStringList txid() const;
     quint64 txCount() const;
     QList<QVariant> subaddrIndices() const;

@@ -404,34 +404,34 @@ bool Wallet::viewOnly() const
     return m_walletImpl->watchOnly();
 }
 
-quint64 Wallet::balance() const
+QString Wallet::balance() const
 {
     return balance(m_currentSubaddressAccount);
 }
 
-quint64 Wallet::balance(quint32 accountIndex) const
+QString Wallet::balance(quint32 accountIndex) const
 {
-    return m_walletImpl->balance(accountIndex);
+    return QString::number(m_walletImpl->balance(accountIndex));
 }
 
-quint64 Wallet::balanceAll() const
+QString Wallet::balanceAll() const
 {
-    return m_walletImpl->balanceAll();
+    return QString::number(m_walletImpl->balanceAll());
 }
 
-quint64 Wallet::unlockedBalance() const
+QString Wallet::unlockedBalance() const
 {
     return unlockedBalance(m_currentSubaddressAccount);
 }
 
-quint64 Wallet::unlockedBalance(quint32 accountIndex) const
+QString Wallet::unlockedBalance(quint32 accountIndex) const
 {
-    return m_walletImpl->unlockedBalance(accountIndex);
+    return QString::number(m_walletImpl->unlockedBalance(accountIndex));
 }
 
-quint64 Wallet::unlockedBalanceAll() const
+QString Wallet::unlockedBalanceAll() const
 {
-    return m_walletImpl->unlockedBalanceAll();
+    return QString::number(m_walletImpl->unlockedBalanceAll());
 }
 
 quint32 Wallet::currentSubaddressAccount() const
@@ -808,7 +808,7 @@ void Wallet::disposeTransaction(UnsignedTransaction *t)
 
 void Wallet::estimateTransactionFeeAsync(
     const QVector<QString> &destinationAddresses,
-    const QVector<quint64> &amounts,
+    const QVector<QString> &amounts,
     PendingTransaction::Priority priority,
     const QJSValue &callback)
 {
@@ -823,7 +823,8 @@ void Wallet::estimateTransactionFeeAsync(
             destinations.reserve(destinationAddresses.size());
             for (size_t index = 0; index < destinationAddresses.size(); ++index)
             {
-                destinations.emplace_back(std::make_pair(destinationAddresses[index].toStdString(), amounts[index]));
+                destinations.emplace_back(destinationAddresses[index].toStdString(),
+                                          Monero::Wallet::amountFromString(amounts[index].toStdString()));
             }
 
             const uint64_t fee = m_walletImpl->estimateTransactionFee(

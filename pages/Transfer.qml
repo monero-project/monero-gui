@@ -54,6 +54,8 @@ Rectangle {
     property alias transferHeight2: advancedLayout.height
     property int mixin: 15  // (ring size 16)
     property string warningContent: ""
+    readonly property bool hasSufficientFunds: walletManager.compareAtomicAmounts(
+        recipientModel.getAmountTotal(), appWindow.getUnlockedBalance()) <= 0
     property string sendButtonWarning: {
         // Currently opened wallet is not view-only
         if (appWindow.viewOnly) {
@@ -61,8 +63,7 @@ Rectangle {
                         "Unless key images are imported, the balance reflects only incoming but not outgoing transactions.") + translationManager.emptyString;
         }
 
-        // There are sufficient unlocked funds available
-        if (recipientModel.getAmountTotal() > appWindow.getUnlockedBalance()) {
+        if (!hasSufficientFunds) {
             return qsTr("Amount is more than unlocked balance.") + translationManager.emptyString;
         }
 
@@ -87,7 +88,7 @@ Rectangle {
     property bool hasValidTransferInfo: !recipientModel.hasEmptyAddress()
                                      && !recipientModel.hasEmptyAmount()
                                      && !recipientModel.hasInvalidAddress()
-                                     && recipientModel.getAmountTotal() <= appWindow.getUnlockedBalance()
+                                     && hasSufficientFunds
     property bool canSendTransaction: !sendButtonWarningBox.visible
                                    && !hasTransferWarnings
                                    && hasValidTransferInfo
@@ -507,7 +508,8 @@ Rectangle {
                                     const corrected = Utils.stripLeadingZeros(text, cursorPosition);
                                     text = corrected.text;
                                     cursorPosition = corrected.cursorPosition;
-                                    error = walletManager.amountFromString(text) > appWindow.getUnlockedBalance();
+                                    error = walletManager.compareAtomicAmounts(
+                                        walletManager.atomicAmount(text), appWindow.getUnlockedBalance()) > 0;
 
                                     amount = text;
                                 }
@@ -742,7 +744,7 @@ Rectangle {
                         for (var index = 0; index < recipientModel.count; ++index) {
                             const recipient = recipientModel.get(index);
                             addresses.push(recipient.address);
-                            amounts.push(walletManager.amountFromString(recipient.amount));
+                            amounts.push(recipient.amount);
                         }
                         currentWallet.estimateTransactionFeeAsync(
                             addresses,

@@ -192,15 +192,14 @@ public:
     //! indicates id daemon is trusted
     Q_INVOKABLE void setTrustedDaemon(bool arg);
 
-    //! returns balance
-    Q_INVOKABLE quint64 balance() const;
-    Q_INVOKABLE quint64 balance(quint32 accountIndex) const;
-    Q_INVOKABLE quint64 balanceAll() const;
+    // Keep atomic units as decimal strings in QML, where numbers lose precision above 2^53.
+    Q_INVOKABLE QString balance() const;
+    Q_INVOKABLE QString balance(quint32 accountIndex) const;
+    Q_INVOKABLE QString balanceAll() const;
 
-    //! returns unlocked balance
-    Q_INVOKABLE quint64 unlockedBalance() const;
-    Q_INVOKABLE quint64 unlockedBalance(quint32 accountIndex) const;
-    Q_INVOKABLE quint64 unlockedBalanceAll() const;
+    Q_INVOKABLE QString unlockedBalance() const;
+    Q_INVOKABLE QString unlockedBalance(quint32 accountIndex) const;
+    Q_INVOKABLE QString unlockedBalanceAll() const;
 
     //! account/address management
     quint32 currentSubaddressAccount() const;
@@ -293,7 +292,7 @@ public:
 
     Q_INVOKABLE void estimateTransactionFeeAsync(
         const QVector<QString> &destinationAddresses,
-        const QVector<quint64> &amounts,
+        const QVector<QString> &amounts,
         PendingTransaction::Priority priority,
         const QJSValue &callback);
 

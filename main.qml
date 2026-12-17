@@ -515,7 +515,7 @@ ApplicationWindow {
 
     function getUnlockedBalance() {
         if(!currentWallet){
-            return 0
+            return "0"
         }
         return currentWallet.unlockedBalance()
     }
@@ -1259,7 +1259,7 @@ ApplicationWindow {
             informationPopup.title  = qsTr("Payment proof check") + translationManager.emptyString;
             if (!good) {
                 informationPopup.text = qsTr("Bad signature");
-            } else if (received > 0) {
+            } else if (received !== "0") {
                 if (in_pool) {
                     informationPopup.text = qsTr("This address received %1 monero, but the transaction is not yet mined").arg(walletManager.displayAmount(received));
                 }

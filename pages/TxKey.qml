@@ -110,14 +110,17 @@ Rectangle {
                 readOnly: false
                 copyButton: true
                 enabled: getProofAddressLine.text.length === 0 && getProofTxIdLine.text.length === 0
+                readonly property string atomicAmount: walletManager.atomicAmount(text)
+                readonly property int balanceComparison: walletManager.compareAtomicAmounts(
+                    atomicAmount, appWindow.getUnlockedBalance())
+                error: balanceComparison > 0
                 onTextChanged: {
                     text = text.trim().replace(",", ".");
                     const corrected = Utils.stripLeadingZeros(text, cursorPosition);
                     text = corrected.text;
                     cursorPosition = corrected.cursorPosition;
-                    error = walletManager.amountFromString(text) > appWindow.getUnlockedBalance();
                 }
-                    validator: RegularExpressionValidator {
+                validator: RegularExpressionValidator {
                     regularExpression: /^\s*(\d{1,8})?([\.,]\d{1,12})?\s*$/
                 }
             }
@@ -138,7 +141,9 @@ Rectangle {
                 Layout.topMargin: 16
                 small: true
                 text: qsTr("Generate") + translationManager.emptyString
-                enabled: TxUtils.checkTxID(getProofTxIdLine.text) && (getProofAddressLine.text.length == 0 || TxUtils.checkAddress(getProofAddressLine.text, appWindow.persistentSettings.nettype)) || getReserveProofAmtLine.text.length != 0 && walletManager.amountFromString(getReserveProofAmtLine.text) < appWindow.getUnlockedBalance() && walletManager.amountFromString(getReserveProofAmtLine.text) > 0
+                enabled: (TxUtils.checkTxID(getProofTxIdLine.text)
+                          && (getProofAddressLine.text.length == 0 || TxUtils.checkAddress(getProofAddressLine.text, appWindow.persistentSettings.nettype)))
+                         || (getReserveProofAmtLine.atomicAmount !== "0" && getReserveProofAmtLine.balanceComparison < 0)
                 onClicked: {
                     console.log("getProof: Generate clicked: txid " + getProofTxIdLine.text + ", address " + getProofAddressLine.text + ", message: " + getProofMessageLine.text);
                     middlePanel.getProofClicked(getProofTxIdLine.text, getProofAddressLine.text, getProofMessageLine.text, getReserveProofAmtLine.text)

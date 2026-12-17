@@ -268,9 +268,19 @@ QString WalletManager::displayAmount(quint64 amount)
     return QString::fromStdString(Monero::Wallet::displayAmount(amount));
 }
 
+QString WalletManager::displayAmount(const QString &atomicAmount)
+{
+    return displayAmount(atomicAmount.toULongLong());
+}
+
 quint64 WalletManager::amountFromString(const QString &amount)
 {
     return Monero::Wallet::amountFromString(amount.toStdString());
+}
+
+QString WalletManager::atomicAmount(const QString &amount)
+{
+    return QString::number(amountFromString(amount));
 }
 
 quint64 WalletManager::amountFromDouble(double amount) const
@@ -287,6 +297,13 @@ QString WalletManager::amountsSumFromStrings(const QVector<QString> &amounts)
         sum = sum + std::min(maximumAllowedAmount() - sum, amount);
     }
     return QString::number(sum);
+}
+
+int WalletManager::compareAtomicAmounts(const QString &left, const QString &right)
+{
+    const quint64 a = left.toULongLong();
+    const quint64 b = right.toULongLong();
+    return a < b ? -1 : a > b ? 1 : 0;
 }
 
 bool WalletManager::paymentIdValid(const QString &payment_id) const
