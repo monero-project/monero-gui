@@ -26,6 +26,8 @@
 // STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF
 // THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -142,7 +144,7 @@ Rectangle {
 
     function showFiatConversion(valueXMR) {
         const fiatFee = fiatApiConvertToFiat(valueXMR);
-        return "%1 %2".arg(fiatFee < 0.01 ? "&lt;0.01" : "~" + fiatFee).arg(fiatApiCurrencySymbol());
+        return "%1 %2".arg(fiatFee < 0.01 ? "<0.01" : "~" + fiatFee).arg(fiatApiCurrencySymbol());
     }
 
     ColumnLayout {
@@ -217,6 +219,7 @@ Rectangle {
                 horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: 20
                 color: MoneroComponents.Style.buttonSecondaryTextColor
+                textFormat: Text.PlainText
                 text: showFiatConversion(transactionAmount) + translationManager.emptyString
             }
         }
@@ -270,62 +273,89 @@ Rectangle {
             }
 
             Text {
+                Layout.alignment: Qt.AlignTop
                 font.pixelSize: 15
                 color: MoneroComponents.Style.dimmedFontColor
                 text: qsTr("To") + ":" + translationManager.emptyString
             }
 
-            Flickable {
-                id: flickable
-                property int linesInMultipleRecipientsMode: 7
+            ListView {
+                id: recipientList
                 Layout.fillWidth: true
-                Layout.preferredHeight: recipients.length > 1
-                    ? linesInMultipleRecipientsMode * (recipientsArea.contentHeight / recipientsArea.lineCount)
-                    : recipientsArea.contentHeight
+                Layout.preferredHeight: count > 1 ? 7 * addressMetrics.lineSpacing : contentHeight
+                model: root.recipients
+                spacing: addressMetrics.lineSpacing
                 boundsBehavior: isMac ? Flickable.DragAndOvershootBounds : Flickable.StopAtBounds
                 clip: true
 
-                TextArea.flickable: TextArea {
-                    id : recipientsArea
-                    color: MoneroComponents.Style.defaultFontColor
+                FontMetrics {
+                    id: addressMetrics
                     font.family: MoneroComponents.Style.fontMonoRegular.name
                     font.pixelSize: 14
-                    topPadding: 0
-                    bottomPadding: 0
-                    leftPadding: 0
-                    textMargin: 0
-                    readOnly: true
-                    selectByKeyboard: true
-                    selectByMouse: true
-                    selectionColor: MoneroComponents.Style.textSelectionColor
-                    textFormat: TextEdit.RichText
-                    wrapMode: TextEdit.Wrap
-                    text: {
-                        return recipients.map(function (recipient, index) {
-                            var addressBookName = null;
-                            if (currentWallet) {
-                                addressBookName = currentWallet.addressBook.getDescription(recipient.address);
+                }
+
+                delegate: Column {
+                    id: recipient
+                    required property int index
+                    required property var modelData
+                    width: recipientList.width - scrollBar.width
+                    spacing: 4
+
+                    TextEdit {
+                        width: parent.width
+                        color: MoneroComponents.Style.defaultFontColor
+                        font: addressMetrics.font
+                        readOnly: true
+                        selectByKeyboard: true
+                        selectByMouse: true
+                        selectionColor: MoneroComponents.Style.textSelectionColor
+                        textFormat: TextEdit.PlainText
+                        wrapMode: TextEdit.Wrap
+                        text: {
+                            const address = recipient.modelData.address.match(/.{1,4}/g).join(' ');
+                            if (recipientList.count === 1) {
+                                return address;
                             }
-                            var title;
-                            if (addressBookName) {
-                                title = FontAwesome.addressBook + " " + Utils.htmlEscape(addressBookName);
-                            } else {
-                                title = qsTr("Monero address") + translationManager.emptyString;
+
+                            const amount = recipient.modelData.amount;
+                            let title = "[%1/%2] %3 XMR".arg(recipient.index + 1).arg(recipientList.count).arg(amount);
+                            if (persistentSettings.fiatPriceEnabled) {
+                                title += " (%1)".arg(root.showFiatConversion(amount));
                             }
-                            if (recipients.length > 1) {
-                                title = "%1. %2 - %3 XMR".arg(index + 1).arg(title).arg(recipient.amount);
-                                if (persistentSettings.fiatPriceEnabled) {
-                                    title += " (%1)".arg(showFiatConversion(recipient.amount));
-                                }
-                            }
-                            const spacedaddress = recipient.address.match(/.{1,4}/g).join(' ');
-                            return title + "<br>" + spacedaddress;
-                        }).join("<br><br>");
+                            return title + "\n" + address;
+                        }
+                    }
+
+                    // A description can come from a URI. Its direction and wrapping must
+                    // never affect the address or amount.
+                    Text {
+                        visible: text !== ""
+                        width: parent.width
+                        leftPadding: bookIcon.width + 6
+                        horizontalAlignment: Text.AlignLeft
+                        color: MoneroComponents.Style.dimmedFontColor
+                        font.family: MoneroComponents.Style.fontRegular.name
+                        font.pixelSize: 14
+                        textFormat: Text.PlainText
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        clip: true
+                        text: currentWallet ? currentWallet.addressBook.getDescription(recipient.modelData.address) : ""
+
+                        Text {
+                            id: bookIcon
+                            color: parent.color
+                            font.family: FontAwesome.fontFamily
+                            font.pixelSize: 14
+                            text: FontAwesome.addressBook
+                        }
                     }
                 }
 
                 ScrollBar.vertical: ScrollBar {
-                    policy: recipientsArea.contentHeight > flickable.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                    id: scrollBar
+                    policy: recipientList.contentHeight > recipientList.height ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
                     palette.mid: "#8E8E93"
                     palette.dark: "#B8B8BD"
                 }
@@ -368,6 +398,7 @@ Rectangle {
                     color: MoneroComponents.Style.buttonSecondaryTextColor
                     visible: persistentSettings.fiatPriceEnabled && root.transactionFee
                     font.pixelSize: 15
+                    textFormat: Text.PlainText
                     text: showFiatConversion(root.transactionFee)
                 }
             }
