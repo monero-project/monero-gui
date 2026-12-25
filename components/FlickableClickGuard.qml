@@ -7,6 +7,7 @@ MouseArea {
 
     anchors.fill: flickable
     enabled: flickable.interactive && flickable.moving
+    visible: enabled
 
     onPressed: (mouse) => {
         flickable.cancelFlick();
