@@ -456,6 +456,13 @@ Verify update binary using 'shasum'-compatible (SHA256 algo) output signed by tw
 
     QQmlApplicationEngine engine;
 
+#ifdef MONERO_GUI_RESTRICT_QML_IMPORTS
+    // All QML modules are embedded.
+    engine.setImportPathList({
+        QStringLiteral("qrc:/qt-project.org/imports"),
+        QStringLiteral("qrc:/qt/qml")
+    });
+#endif
     engine.addImportPath(QStringLiteral(":/fonts"));
 
 #if defined(Q_OS_WIN) && !defined(MONERO_GUI_STATIC)
