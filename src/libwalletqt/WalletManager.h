@@ -134,10 +134,15 @@ public:
     Q_INVOKABLE QString errorString() const;
 
     //! since we can't call static method from QML, move it to this class
-    Q_INVOKABLE static QString displayAmount(quint64 amount);
-    Q_INVOKABLE static quint64 amountFromString(const QString &amount);
+    static QString displayAmount(quint64 amount);
+    static quint64 amountFromString(const QString &amount);
     Q_INVOKABLE quint64 amountFromDouble(double amount) const;
+
+    // Pass atomic units through QML as strings and compare them as integers in C++.
+    Q_INVOKABLE static QString displayAmount(const QString &atomicAmount);
+    Q_INVOKABLE static QString atomicAmount(const QString &amount);
     Q_INVOKABLE static QString amountsSumFromStrings(const QVector<QString> &amounts);
+    Q_INVOKABLE static int compareAtomicAmounts(const QString &left, const QString &right);
     Q_INVOKABLE static quint64 maximumAllowedAmount();
 
     // QML JS engine doesn't support unsigned integers
