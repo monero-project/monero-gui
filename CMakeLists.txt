@@ -389,6 +389,15 @@ qt_add_qml_module(monero-wallet-gui
     ${GUI_ASSET_FILES}
 )
 
+if(STATIC AND (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
+  target_compile_definitions(monero-wallet-gui PRIVATE MONERO_GUI_RESTRICT_QML_IMPORTS)
+  qt_add_resources(monero-wallet-gui qtconf
+    PREFIX "/qt/etc"
+    BASE share
+    FILES share/qt.conf
+  )
+endif()
+
 if(STATIC)
   qt_import_qml_plugins(monero-wallet-gui)
 endif()
