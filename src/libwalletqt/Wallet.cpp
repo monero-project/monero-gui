@@ -507,27 +507,9 @@ void Wallet::deviceShowAddressAsync(quint32 accountIndex, quint32 addressIndex, 
 void Wallet::refreshHeightAsync()
 {
     m_scheduler.run([this] {
-        quint64 daemonHeight;
-        QPair<bool, QFuture<void>> daemonHeightFuture = m_scheduler.run([this, &daemonHeight] {
-            daemonHeight = daemonBlockChainHeight();
-        });
-        if (!daemonHeightFuture.first)
-        {
-            return;
-        }
-
-        quint64 targetHeight;
-        QPair<bool, QFuture<void>> targetHeightFuture = m_scheduler.run([this, &targetHeight] {
-            targetHeight = daemonBlockChainTargetHeight();
-        });
-        if (!targetHeightFuture.first)
-        {
-            return;
-        }
-
-        quint64 walletHeight = blockChainHeight();
-        daemonHeightFuture.second.waitForFinished();
-        targetHeightFuture.second.waitForFinished();
+        const quint64 daemonHeight = daemonBlockChainHeight();
+        const quint64 targetHeight = daemonBlockChainTargetHeight();
+        const quint64 walletHeight = blockChainHeight();
 
         emit heightRefreshed(walletHeight, daemonHeight, targetHeight);
     });
