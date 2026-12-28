@@ -1458,17 +1458,14 @@ Rectangle {
     }
 
     function updateFilter(currentPage){
-        // applying filters
-        root.txData = JSON.parse(JSON.stringify(root.txModelData)); // deepcopy
-
         const timezoneOffset = new Date().getTimezoneOffset() * 60;
         var fromDate = Math.floor(fromDatePicker.currentDate.getTime() / 86400000) * 86400 + timezoneOffset;
         var toDate = (Math.floor(toDatePicker.currentDate.getTime() / 86400000) + 1) * 86400 + timezoneOffset;
-        var recipientQuery = (root.sortSearchString || "").toLowerCase();
+        var searchQuery = (root.sortSearchString || "").toLowerCase();
 
         var txs = [];
-        for (var i = 0; i < root.txData.length; i++){
-            var item = root.txData[i];
+        for (var i = 0; i < root.txModelData.length; i++){
+            var item = root.txModelData[i];
 
             // daterange filtering
             if(item.timestamp < fromDate || item.timestamp > toDate){
@@ -1477,7 +1474,7 @@ Rectangle {
 
             // search string filtering
             if(root.sortSearchString == null || root.sortSearchString === ""){
-                txs.push(root.txData[i]);
+                txs.push(item);
                 continue;
             }
 
@@ -1485,18 +1482,18 @@ Rectangle {
                 if(item.amount && item.amount.toString().startsWith(root.sortSearchString)){
                     txs.push(item);
                 } else if(item.recipientAddresses.split("\n").some(function(address) {
-                    return address.toLowerCase().startsWith(recipientQuery);
+                    return address.toLowerCase().startsWith(searchQuery);
                 })){
                     txs.push(item);
-                } else if(item.recipientSearchNames.toLowerCase().indexOf(recipientQuery) !== -1){
+                } else if(item.recipientSearchNames.toLowerCase().indexOf(searchQuery) !== -1){
                     txs.push(item);
-                } else if(item.receivingAddress !== "" && item.receivingAddress.toLowerCase().startsWith(root.sortSearchString.toLowerCase())){
+                } else if(item.receivingAddress !== "" && item.receivingAddress.toLowerCase().startsWith(searchQuery)){
                     txs.push(item);
-                } else if(item.receivingAddressLabel !== "" && item.receivingAddressLabel.toLowerCase().startsWith(root.sortSearchString.toLowerCase())){
+                } else if(item.receivingAddressLabel !== "" && item.receivingAddressLabel.toLowerCase().startsWith(searchQuery)){
                     txs.push(item);
                 } else if(typeof item.blockheight !== "undefined" && item.blockheight.toString().startsWith(root.sortSearchString)) {
                     txs.push(item);
-                } else if(item.tx_note.toLowerCase().indexOf(root.sortSearchString.toLowerCase()) !== -1) {
+                } else if(item.tx_note.toLowerCase().indexOf(searchQuery) !== -1) {
                     txs.push(item);
                 } else if (item.hash.startsWith(root.sortSearchString)){
                     txs.push(item);
@@ -1681,7 +1678,7 @@ Rectangle {
             });
         }
 
-        root.txData = JSON.parse(JSON.stringify(root.txModelData)); // deepcopy
+        root.txData = root.txModelData.slice();
         root.txCount = root.txData.length;
     }
 
