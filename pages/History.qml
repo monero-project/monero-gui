@@ -1683,9 +1683,6 @@ Rectangle {
     }
 
     function update(currentPage) {
-        // handle outside mutation of tx model; incoming/outgoing funds or new blocks. Update table.
-        currentWallet.history.refresh(currentWallet.currentSubaddressAccount);
-
         root.updateTransactionsFromModel();
         root.updateFilter(currentPage || root.txPage);
     }
@@ -1695,6 +1692,7 @@ Rectangle {
         inputDialog.onAcceptedCallback = function() {
             appWindow.currentWallet.setUserNote(_hash, inputDialog.inputText);
             appWindow.showStatusMessage(qsTr("Updated description."),3);
+            currentWallet.history.refresh(currentWallet.currentSubaddressAccount);
             root.update(currentPage);
         }
         inputDialog.onRejectedCallback = null;
