@@ -56,12 +56,28 @@ void WalletListenerImpl::unconfirmedMoneyReceived(const std::string &txId, uint6
 
 void WalletListenerImpl::newBlock(uint64_t height)
 {
-    // qDebug() << __FUNCTION__;
+    constexpr int progressIntervalMs = 100;
+    if (height > 0 && m_blockTimer.isValid() && m_blockTimer.elapsed() < progressIntervalMs) {
+        m_pendingBlock = height;
+        return;
+    }
+
+    m_blockTimer.start();
+    m_pendingBlock = 0;
     emit m_wallet->newBlock(height, m_wallet->daemonBlockChainTargetHeight());
+}
+
+void WalletListenerImpl::flushPendingBlock()
+{
+    const uint64_t height = m_pendingBlock.exchange(0);
+    if (height > 0) {
+        emit m_wallet->newBlock(height, m_wallet->daemonBlockChainTargetHeight());
+    }
 }
 
 void WalletListenerImpl::updated()
 {
+    flushPendingBlock();
     emit m_wallet->updated();
 }
 
@@ -69,6 +85,8 @@ void WalletListenerImpl::updated()
 void WalletListenerImpl::refreshed()
 {
     qDebug() << __FUNCTION__;
+    m_blockTimer.invalidate();
+    flushPendingBlock();
     emit m_wallet->refreshed();
 }
 

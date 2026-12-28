@@ -32,6 +32,9 @@
 #include "wallet/api/wallet2_api.h"
 #include "PassphraseHelper.h"
 
+#include <QElapsedTimer>
+#include <atomic>
+
 class Wallet;
 
 class WalletListenerImpl : public Monero::WalletListener, public PassphraseReceiver
@@ -61,8 +64,12 @@ public:
     virtual Monero::optional<std::string> onDevicePassphraseRequest(bool & on_device) override;
 
 private:
+    void flushPendingBlock();
+
     Wallet * m_wallet;
     PassphraseHelper m_phelper;
+    QElapsedTimer m_blockTimer;
+    std::atomic<uint64_t> m_pendingBlock{0};
 };
 
 #endif //MONERO_GUI_WALLETLISTENERIMPL_H
