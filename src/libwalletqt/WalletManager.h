@@ -98,6 +98,20 @@ public:
                                               quint64 restoreHeight = 0,
                                               quint64 kdfRounds = 1);
 
+    /*!
+     * \brief recoveryWalletFromTrezorSeed - restores the first account of a Trezor without the device
+     * \param seed       - BIP39 seed of the Trezor, 12, 18 or 24 words
+     * \param passphrase - passphrase of the Trezor, a part of the derivation and not a seed offset
+     */
+    Q_INVOKABLE Wallet * recoveryWalletFromTrezorSeed(const QString &path,
+                                                      const QString &password,
+                                                      const QString &language,
+                                                      NetworkType::Type nettype,
+                                                      const QString &seed,
+                                                      const QString &passphrase,
+                                                      quint64 restoreHeight = 0,
+                                                      quint64 kdfRounds = 1);
+
     Q_INVOKABLE Wallet * createWalletFromDevice(const QString &path,
                                                 const QString &password,
                                                 NetworkType::Type nettype,
@@ -151,6 +165,9 @@ public:
     Q_INVOKABLE bool paymentIdValid(const QString &payment_id) const;
     Q_INVOKABLE bool addressValid(const QString &address, NetworkType::Type nettype) const;
     Q_INVOKABLE bool keyValid(const QString &key, const QString &address, bool isViewKey, NetworkType::Type nettype) const;
+
+    //! checks the words and the checksum of the BIP39 seed of a Trezor
+    Q_INVOKABLE bool isTrezorSeedValid(const QString &seed) const;
 
     Q_INVOKABLE QString paymentIdFromAddress(const QString &address, NetworkType::Type nettype) const;
 
