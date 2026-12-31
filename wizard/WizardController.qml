@@ -58,6 +58,7 @@ Rectangle {
         wizardController.walletOptionsPassword = '';
         wizardController.walletOptionsSeed = '';
         wizardController.walletOptionsSeedOffset = '';
+        wizardController.walletOptionsSeedIsTrezor = false;
         wizardController.walletOptionsRecoverAddress = ''
         wizardController.walletOptionsRecoverViewkey = ''
         wizardController.walletOptionsRecoverSpendkey = ''
@@ -95,6 +96,7 @@ Rectangle {
     property string walletOptionsPassword: ''
     property string walletOptionsSeed: ''
     property string walletOptionsSeedOffset: ''
+    property bool   walletOptionsSeedIsTrezor: false
     property string walletOptionsRecoverAddress: ''
     property string walletOptionsRecoverViewkey: ''
     property string walletOptionsRecoverSpendkey: ''
@@ -407,7 +409,11 @@ Rectangle {
         console.log("Creating in-memory recovery wallet")
         var wallet = ''
         // From seed or keys
-        if(wizardController.walletRestoreMode === 'seed')
+        if(wizardController.walletRestoreMode === 'seed' && wizardController.walletOptionsSeedIsTrezor)
+            wallet = walletManager.recoveryWalletFromTrezorSeed('', oshelper.randomPassword(), persistentSettings.language_wallet, nettype,
+                                                                wizardController.walletOptionsSeed, wizardController.walletOptionsSeedOffset,
+                                                                restoreHeight, kdfRounds)
+        else if(wizardController.walletRestoreMode === 'seed')
             wallet = walletManager.recoveryWallet('', oshelper.randomPassword(), wizardController.walletOptionsSeed, wizardController.walletOptionsSeedOffset, nettype, restoreHeight, kdfRounds);
         else
             wallet = walletManager.createWalletFromKeys('', oshelper.randomPassword(), persistentSettings.language_wallet, nettype,

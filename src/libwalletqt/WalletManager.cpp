@@ -31,6 +31,7 @@
 #include "wallet/api/wallet2_api.h"
 #include "zxcvbn-c/zxcvbn.h"
 #include "QRCodeImageProvider.h"
+#include "TrezorSeed.h"
 #include <QClipboard>
 #include <QGuiApplication>
 #include <QFile>
@@ -168,6 +169,14 @@ Wallet *WalletManager::createWalletFromKeys(const QString &path, const QString &
                                                        address.toStdString(), viewkey.toStdString(), spendkey.toStdString(), kdfRounds);
     m_currentWallet = new Wallet(w);
     return m_currentWallet;
+}
+
+Wallet *WalletManager::recoveryWalletFromTrezorSeed(const QString &path, const QString &password, const QString &language, NetworkType::Type nettype,
+                                                    const QString &seed, const QString &passphrase, quint64 restoreHeight, quint64 kdfRounds)
+{
+    // Without the view key the wallet is deterministic and has a 25 word seed of its own.
+    const TrezorAccount account = trezorAccountFromSeed(seed, passphrase, nettype);
+    return createWalletFromKeys(path, password, language, nettype, account.address, "", account.spendKey, restoreHeight, kdfRounds);
 }
 
 Wallet *WalletManager::createWalletFromDevice(const QString &path, const QString &password, NetworkType::Type nettype,
@@ -324,6 +333,11 @@ bool WalletManager::keyValid(const QString &key, const QString &address, bool is
         return false;
     }
     return true;
+}
+
+bool WalletManager::isTrezorSeedValid(const QString &seed) const
+{
+    return trezorSeedValid(seed);
 }
 
 QString WalletManager::paymentIdFromAddress(const QString &address, NetworkType::Type nettype) const

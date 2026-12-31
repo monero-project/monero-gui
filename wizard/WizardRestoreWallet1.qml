@@ -42,6 +42,9 @@ Rectangle {
     property alias pageHeight: pageRoot.height
     property alias walletInput: wizardWalletInput
     property alias seedInput: seedInput
+    property alias trezorSeedCheckbox: trezorSeedCheckbox
+    property alias seedOffsetCheckbox: seedOffsetCheckbox
+    property alias seedOffset: seedOffset
     property alias restoreHeight: restoreHeight
     property alias wizardNav: nav
     property string viewName: "wizardRestoreWallet1"
@@ -54,11 +57,19 @@ Rectangle {
         if(wizardController.walletRestoreMode === "keys") {
             return wizardWalletInput.verify() && wizardRestoreWallet1.verifyFromKeys();
         } else if(wizardController.walletRestoreMode === "seed") {
-            seedInput.error = seedInput.text && !Wizard.checkSeed(seedInput.text.trim());
-            return wizardWalletInput.verify() && seedInput.text && Wizard.checkSeed(seedInput.text.trim());
+            seedInput.error = seedInput.text && !verifySeed();
+            return wizardWalletInput.verify() && seedInput.text && verifySeed();
         }
 
         return false;
+    }
+
+    function verifySeed() {
+        if (trezorSeedCheckbox.checked) {
+            return walletManager.isTrezorSeedValid(seedInput.text);
+        }
+
+        return Wizard.checkSeed(seedInput.text.trim());
     }
 
     function updateFromQrCode(address, payment_id, amount, tx_description, recipient_name, extra_parameters) {
@@ -230,16 +241,21 @@ Rectangle {
                             anchors.margins: 8
                             anchors.leftMargin: 10
                             font.family: MoneroComponents.Style.fontRegular.name
-                            text: qsTr("Enter your 25 word mnemonic seed") + translationManager.emptyString
+                            text: (trezorSeedCheckbox.checked ? qsTr("Enter the 12, 18 or 24 words of your Trezor") : qsTr("Enter your 25 word mnemonic seed")) + translationManager.emptyString
                             color: MoneroComponents.Style.defaultFontColor
                             visible: !seedInput.text
                         }
                     }
                 }
 
+                MoneroComponents.CheckBox {
+                    id: trezorSeedCheckbox
+                    text: qsTr("This is the seed of a Trezor (12, 18 or 24 words)") + translationManager.emptyString
+                }
+
                 MoneroComponents.CheckBox2 {
                     id: seedOffsetCheckbox
-                    text: qsTr("Seed offset passphrase (optional)") + translationManager.emptyString
+                    text: (trezorSeedCheckbox.checked ? qsTr("Trezor passphrase (optional)") : qsTr("Seed offset passphrase (optional)")) + translationManager.emptyString
                 }
 
                 MoneroComponents.LineEdit {
@@ -330,6 +346,7 @@ Rectangle {
                         case 'seed':
                             wizardController.walletOptionsSeed = seedInput.text.trim();
                             wizardController.walletOptionsSeedOffset = seedOffsetCheckbox.checked ? seedOffset.text : "";
+                            wizardController.walletOptionsSeedIsTrezor = trezorSeedCheckbox.checked;
                             break;
                         default: // walletRestoreMode = keys or qr
                             wizardController.walletOptionsRecoverAddress = addressLine.text;
@@ -355,6 +372,7 @@ Rectangle {
             seedRadioButton.checked = true;
             keysRadioButton.checked = false;
             seedInput.text = "";
+            trezorSeedCheckbox.checked = false;
             seedOffsetCheckbox.checked = false;
             seedOffset.text = "";
             addressLine.text = "";

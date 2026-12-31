@@ -564,5 +564,128 @@ Item {
             compare(appWindow.currentWallet.address(0, 0), sourcePrimaryAddress)
             closeOpenedWallet()
         }
+
+        function goToRestorePage() {
+            showWizardHome()
+            wizardController.wizardStateView.wizardHomeView.restoreWalletButton.menuClicked()
+            tryCompare(wizardController, "wizardState", "wizardRestoreWallet1")
+            return wizardController.wizardStateView.wizardRestoreWallet1View
+        }
+
+        function test_trezor_seed_restores_address_data() {
+            // The seed, address and view key of the first row are the ones in
+            // tests/device_tests/monero/test_getwatchkey.py of the Trezor firmware.
+            // The other rows were calculated without Monero or Trezor code.
+            return [
+                {
+                    tag: "12-words",
+                    seed: "alcohol woman abuse must during monitor noble actual mixed trade anger aisle",
+                    passphrase: "",
+                    address: "4Ahp23WfMrMFK3wYL2hLWQFGt87ZTeRkufS6JoQZu6MEFDokAQeGWmu9MA3GFq1yVLSJQbKJqVAn9F9DLYGpRzRAEXqAXKM",
+                    viewKey: "8722520a581e2a50cc1adab4a1692401effd37b0d63b9d9b60fd7f34ea2b950e"
+                },
+                {
+                    tag: "12-words-passphrase",
+                    seed: "alcohol woman abuse must during monitor noble actual mixed trade anger aisle",
+                    passphrase: "TREZOR",
+                    address: "4A3htRNV4RWfKoukXfU5kB6HXfgEpuZ3pG9SEAAvY1AzPVCV3CW8Cg4j5qUu3e9JMTSo3FTQfXHG8PLprBWYhnkeSC555DY",
+                    viewKey: "e9662abd14b34addc82f8ca1c92292d83bec03dfafc4a7c49945b9ce5b6a7e01"
+                },
+                {
+                    tag: "18-words-unicode-passphrase",
+                    seed: "alley indicate cat attract thrive obvious chief stable oppose path domain time basic gloom section other sort catch",
+                    passphrase: "pässwörd ガ",
+                    address: "45U7zT8uB9sUMyp4zN37gJgnYzjVsA6pbTDkmW52hYJoDVTvzEXQCA5Hbd7zemkZwf4YCJvcHAfb71XagfGSibV5NYnXo6X",
+                    viewKey: "28fb5ebf2bcffd9841b3e5627b760fe4f094dd42fb55d294cef250fb60795901"
+                },
+                {
+                    tag: "24-words",
+                    seed: "grocery obey mansion rubber law shrimp hint volume sport typical simple parrot apple general bunker approve model engine dirt clarify crop chicken wreck screen",
+                    passphrase: "",
+                    address: "46hsXzwhk2aGBxtQftc5yUC43VDSgQA4NdKxPhBKcLz5EGjPtbQHbyVYjRdphVztiS61NN219B688W1iviwaD75tRon3Cb6",
+                    viewKey: "00064e82a7c25dc05f644897669a3fe42e496a60f4a3fbdcc97742c492ddc80a"
+                },
+                {
+                    tag: "pasted-with-line-breaks",
+                    seed: "  ALCOHOL\nWOMAN  ABUSE MUST DURING MONITOR NOBLE ACTUAL MIXED TRADE ANGER AISLE\n",
+                    passphrase: "",
+                    address: "4Ahp23WfMrMFK3wYL2hLWQFGt87ZTeRkufS6JoQZu6MEFDokAQeGWmu9MA3GFq1yVLSJQbKJqVAn9F9DLYGpRzRAEXqAXKM",
+                    viewKey: "8722520a581e2a50cc1adab4a1692401effd37b0d63b9d9b60fd7f34ea2b950e"
+                }
+            ]
+        }
+
+        function test_trezor_seed_restores_address(data) {
+            var walletName = "trezor-" + data.tag
+            var password = "trezor password"
+            var restoreWallet1 = goToRestorePage()
+            restoreWallet1.walletInput.walletName.text = walletName
+            restoreWallet1.trezorSeedCheckbox.toggle()
+            restoreWallet1.seedInput.text = data.seed
+            if (data.passphrase) {
+                restoreWallet1.seedOffsetCheckbox.toggle()
+                restoreWallet1.seedOffset.text = data.passphrase
+            }
+            restoreWallet1.restoreHeight.text = "3000000"
+            verify(!restoreWallet1.seedInput.error)
+            verify(restoreWallet1.wizardNav.btnNext.enabled)
+            restoreWallet1.wizardNav.btnNext.doClick()
+            tryCompare(wizardController, "wizardState", "wizardRestoreWallet2")
+
+            var restoreWallet2 = wizardController.wizardStateView.wizardRestoreWallet2View
+            restoreWallet2.pwField = password
+            restoreWallet2.pwConfirmField = password
+            restoreWallet2.wizardNav.btnNext.doClick()
+            if (appWindow.walletMode >= 2) {
+                tryCompare(wizardController, "wizardState", "wizardRestoreWallet3")
+                wizardController.wizardStateView.wizardRestoreWallet3View.wizardNav.btnNext.doClick()
+            }
+            tryCompare(wizardController, "wizardState", "wizardRestoreWallet4")
+            wizardController.wizardStateView.wizardRestoreWallet4View.wizardNav.btnNext.doClick()
+            tryCompare(appWindow, "walletCreated", true, 30000)
+            compare(acceptWalletPassword(password), data.address)
+            compare(appWindow.currentWallet.secretViewKey, data.viewKey)
+
+            // The wallet file has a seed of its own, which restores the same wallet without the passphrase.
+            var moneroSeed = appWindow.currentWallet.seed
+            compare(moneroSeed.split(" ").length, 25)
+            closeOpenedWallet()
+            wizardController.walletOptionsSeed = moneroSeed
+            verify(wizardController.recoveryWallet())
+            compare(wizardController.m_wallet.address(0, 0), data.address)
+        }
+
+        function test_trezor_seed_is_checked_data() {
+            var words = "alcohol woman abuse must during monitor noble actual mixed trade anger aisle".split(" ")
+            var wrongWord = words.slice()
+            wrongWord[11] = "zoo"
+            var unknownWord = words.slice()
+            unknownWord[0] = "monero"
+            return [
+                { tag: "valid", seed: words, valid: true },
+                { tag: "wrong-word", seed: wrongWord, valid: false },
+                { tag: "unknown-word", seed: unknownWord, valid: false },
+                { tag: "11-words", seed: words.slice(0, 11), valid: false },
+                { tag: "13-words", seed: words.concat(words.slice(0, 1)), valid: false },
+                { tag: "15-words", seed: "absurd avoid scissors anxiety gather lottery category door army half long cage bachelor another fatal".split(" "), valid: false },
+                { tag: "18-words-wrong-checksum", seed: words.concat(words.slice(0, 6)), valid: false }
+            ]
+        }
+
+        function test_trezor_seed_is_checked(data) {
+            var restoreWallet1 = goToRestorePage()
+            restoreWallet1.walletInput.walletName.text = "trezor-seed-check"
+            restoreWallet1.seedInput.text = data.seed.join(" ")
+            // Without the checkbox only a Monero seed is accepted, as before.
+            verify(!restoreWallet1.wizardNav.btnNext.enabled)
+            restoreWallet1.trezorSeedCheckbox.toggle()
+            compare(restoreWallet1.wizardNav.btnNext.enabled, data.valid)
+            compare(restoreWallet1.seedInput.error, !data.valid)
+
+            // The choice does not stay for the next wallet.
+            restoreWallet1 = goToRestorePage()
+            verify(!restoreWallet1.trezorSeedCheckbox.checked)
+            verify(!wizardController.walletOptionsSeedIsTrezor)
+        }
     }
 }
