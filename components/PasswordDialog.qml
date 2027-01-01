@@ -219,7 +219,10 @@ FocusScope {
                         return passwordInput2
                     }
                 }
-                onTextChanged: capsLockTextLabel.visible = oshelper.isCapsLock();
+                onTextChanged: {
+                    capsLockTextLabel.visible = oshelper.isCapsLock();
+                    errorTextLabel.text = "";
+                }
 
                 Keys.enabled: root.visible
                 Keys.onEnterPressed: root.onOk()
@@ -262,7 +265,10 @@ FocusScope {
                 Layout.topMargin: 6
                 Layout.fillWidth: true
                 KeyNavigation.tab: okButton
-                onTextChanged: capsLockTextLabel.visible = oshelper.isCapsLock();
+                onTextChanged: {
+                    capsLockTextLabel.visible = oshelper.isCapsLock();
+                    errorTextLabel.text = "";
+                }
 
                 Keys.enabled: root.visible
                 Keys.onEnterPressed: root.onOk()
